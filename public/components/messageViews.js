@@ -23,13 +23,16 @@ const avatar = (dom, message) => dom.h('div', { className: 'avatar' }, message.r
 
 function bubble(dom, roomId, message, body, extra = null) {
   const time = message.at === undefined ? null : dom.h('time', {}, formatClock(message.at));
-  const header = dom.h('header', {}, dom.h('b', {}, message.name), dom.h('small', {}, meta(message)), extra);
-  const content = dom.h('div', { className: 'bubble' }, header, body, attachments(dom, roomId, message), time);
+  const header = dom.h('header', {}, dom.h('b', {}, message.name), time, dom.h('small', {}, meta(message)), extra);
+  const content = dom.h('div', { className: 'bubble' }, header, body, attachments(dom, roomId, message));
   return dom.h('article', { className: 'message ' + (message.role === 'human' ? 'human' : message.engine) }, avatar(dom, message), content);
 }
 
+// El servidor no marca este aviso con un tipo propio: se reconoce por su frase final.
+const AWAITING = 'La mesa espera tu respuesta.';
+
 function systemLine(dom, message) {
-  const classes = ['sys', message.kind, message.text.startsWith('✖') ? 'fail' : ''];
+  const classes = ['sys', message.kind, message.text.startsWith('✖') ? 'fail' : '', message.text.endsWith(AWAITING) ? 'awaiting' : ''];
   return dom.h('p', { className: classes.filter(Boolean).join(' ') }, message.text);
 }
 

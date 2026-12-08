@@ -50,6 +50,11 @@ const dialogsAndClocks = window => ({
   every: (callback, ms) => window.setInterval(callback, ms),
 });
 
+const viewport = window => ({
+  width: () => window.innerWidth,
+  onResize: callback => window.addEventListener('resize', callback),
+});
+
 const files = window => ({
   encode: file => encodeFile(window, file),
   preview: file => window.URL.createObjectURL(file),
@@ -62,6 +67,7 @@ export function createBrowserEnv(window) {
     storage: window.localStorage,
     api: createRoomApi(createApi((path, options) => window.fetch(path, options))),
     events: url => new window.EventSource(url),
+    viewport: viewport(window),
     ...dialogsAndClocks(window),
     ...files(window),
     ...visuals(window),

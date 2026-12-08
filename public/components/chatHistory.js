@@ -5,9 +5,15 @@ import { createDraftSlot } from './draftSlot.js';
 const NEAR_BOTTOM = 80;
 
 function createScroll(root) {
+  const pinned = () => root.scrollHeight - root.scrollTop - root.clientHeight < NEAR_BOTTOM;
+  const jump = () => { root.scrollTop = root.scrollHeight; };
+  // El texto crece cuadro a cuadro: se recuerda la intención del lector, no la distancia del momento.
+  let following = true;
+  root.addEventListener('scroll', () => { following = pinned(); });
   return {
-    pinned: () => root.scrollHeight - root.scrollTop - root.clientHeight < NEAR_BOTTOM,
-    toBottom: () => { root.scrollTop = root.scrollHeight; },
+    pinned,
+    toBottom: () => { following = true; jump(); },
+    follow: () => { if (following) jump(); },
   };
 }
 
@@ -50,5 +56,5 @@ export function createChatHistory(dom, { type, later }) {
     later(scroll.toBottom, 150);
   }
 
-  return { root, load, add, draft: drafts.show };
+  return { root, load, add, draft: drafts.show, follow: scroll.follow };
 }

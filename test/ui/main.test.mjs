@@ -10,6 +10,7 @@ function harness({ rooms = [summaryFixture('r1', 1)], fail = null } = {}) {
   const document = fakeDocument();
   const calls = [], notes = [], effects = [];
   const server = { rooms: [...rooms] };
+  const screen = { width: 1672 };
   const reply = (name, ...args) => {
     if (name === fail) throw Error('sin servidor');
     const table = { config: configFixture, limits: () => ({ claude: {}, codex: {} }), list: () => [...server.rooms],
@@ -22,13 +23,14 @@ function harness({ rooms = [summaryFixture('r1', 1)], fail = null } = {}) {
   const env = { document, api, events: () => source, storage: fakeStorage(), confirm: () => true, ask: () => 'Renombrada', makeId: () => 'id',
     notify: (...a) => notes.push(a), permission: () => 'default', requestPermission: async () => {}, now: () => 1000, later: () => 0,
     frame: fn => fn(), instant: () => true, encode: async () => '', preview: () => '', timeout: () => ({ signal: null, done: () => {} }),
+    viewport: { width: () => screen.width, onResize: fn => { screen.resize = fn; } },
     effects: { enable: v => effects.push(['enable', v]), redraw: () => effects.push(['redraw']), mount: parts => effects.push(['mount', Object.keys(parts)]) } };
   const mesa = createMesa(env);
   const root = document.body;
   const emit = ev => source.onmessage({ data: JSON.stringify(ev) });
   const called = name => calls.filter(c => c[0] === name);
   const press = label => root.querySelectorAll('button').find(b => b.textContent === label || b.getAttribute('aria-label') === label).click();
-  return { document, root, env, mesa, calls, called, notes, effects, emit, press, server };
+  return { document, root, screen, env, mesa, calls, called, notes, effects, emit, press, server };
 }
 
 test('arranque: monta las cuatro zonas, abre la última sala y activa efectos', async () => {
@@ -117,7 +119,7 @@ test('navegación: configuración apaga efectos, barra plegable, proyectos y aju
   box.dispatch('change');
   assert.deepEqual(h.effects.at(-1), ['enable', false]);
   h.press('Plegar barra lateral');
-  assert.ok(h.root.querySelector('.app').classList.contains('collapsed'));
+  assert.ok(h.root.querySelector('.app').classList.contains('left-hidden'));
   h.press('Proyectos');
   await settle();
   assert.match(h.root.textContent, /C:\/proyectos\/mesa/);
@@ -161,6 +163,11 @@ test('navegador: adapta red, diálogos, relojes y archivos', async () => {
   assert.deepEqual([env.confirm('?'), env.ask('?', 'x'), env.makeId(), env.preview({}), env.frame(() => {})], [true, 'x', 'uuid', 'blob:1', 7]);
   assert.ok(env.now() > 0);
   env.later(() => {}, 5); env.every(() => {}, 6);
+  window.innerWidth = 900;
+  window.addEventListener = (type, fn) => fn(type);
+  const resized = [];
+  env.viewport.onResize(type => resized.push(type));
+  assert.deepEqual([env.viewport.width(), resized], [900, ['resize']]);
   const limit = env.timeout(9);
   limit.done();
   assert.equal(limit.signal.aborted, false);
@@ -239,4 +246,29 @@ test('borrar la última sala deja la pantalla sin salas', async () => {
   await settle();
   assert.equal(h.root.querySelector('h1').textContent, 'Sin salas');
   assert.ok(h.root.querySelector('.app').classList.contains('no-room'));
+});
+
+test('paneles: ocultarlos no reconecta y avisa de aprobaciones en el encabezado', async () => {
+  const h = harness();
+  let connections = 0;
+  const events = h.env.events;
+  h.env.events = url => { connections++; return events(url); };
+  await h.mesa.start();
+  const app = () => h.root.querySelector('.app').classList;
+  h.press('Plegar control de agentes');
+  h.emit({ type: 'room', roomId: 'r1', room: roomFixture({ log: [approvalFixture()] }) });
+  const alert = h.root.querySelector('.pending-alert');
+  assert.deepEqual([app().contains('right-hidden'), alert.hidden], [true, false]);
+  alert.click();
+  assert.deepEqual([app().contains('right-hidden'), alert.hidden], [false, true]);
+  h.press('Modo concentración');
+  assert.ok(app().contains('left-hidden') && app().contains('right-hidden'));
+  assert.equal(connections, 1);
+  assert.match(h.env.storage.getItem('mesa-preferences'), /"rightHidden":true/);
+  h.screen.width = 390;
+  h.screen.resize();
+  h.press('Mostrar navegación');
+  assert.ok(app().contains('drawer-left'));
+  h.press('Cerrar panel');
+  assert.ok(!app().contains('drawer-left'));
 });

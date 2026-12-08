@@ -7,6 +7,8 @@ import { createParticleWave } from '../../public/fx/particleWave.js';
 import { createEnergyAura, auraHeights } from '../../public/fx/energyAura.js';
 import { createMascot, expressionFor } from '../../public/fx/mascot.js';
 import { createStage } from '../../public/fx/stage.js';
+import { headPoint, hatDots, monocleDots, browDots, mustacheDots } from '../../public/fx/butlerShapes.js';
+import { poseFor, effectDots } from '../../public/fx/mascotMotion.js';
 import { fakeDocument } from './fake-dom.mjs';
 
 const canvas = (width, height) => Object.assign(fakeDocument().createElement('canvas'), { clientWidth: width, clientHeight: height });
@@ -165,4 +167,93 @@ test('escenario: monta cuatro capas, anima y obedece el interruptor', () => {
   stage.enable(false);
   stage.redraw();
   assert.deepEqual(seen, ['start', false, 'redraw']);
+});
+
+test('mascota: cabeza alargada con barbilla angosta', () => {
+  const wide = headPoint({ x: 1, y: 0 }), tall = headPoint({ x: 0, y: 1 });
+  assert.ok(tall.y > wide.x);
+  assert.ok(headPoint({ x: 0.7, y: 0.7 }).x < headPoint({ x: 0.7, y: -0.7 }).x);
+  assert.equal(headPoint({ x: -0.5, y: 0 }).x, -headPoint({ x: 0.5, y: 0 }).x);
+});
+
+test('mascota: sombrero, monóculo, cejas y bigote son puntos', () => {
+  const near = (dots, x, y) => dots.some(([px, py]) => Math.hypot(px - x, py - y) < 2.5);
+  assert.ok(near(hatDots(), 36, -41) && near(hatDots(), -23, -70));
+  assert.ok(near(monocleDots(0), -2, -10) && near(monocleDots(0), -29, 46));
+  assert.ok(near(monocleDots(3), -26, 46));
+  assert.ok(near(browDots(0), -22, -27) && near(browDots(6), -22, -30));
+  assert.ok(near(mustacheDots(0), 30, 12) && near(mustacheDots(6), -30, 6));
+  const c = canvas(160, 170);
+  createMascot({ canvas: c, noise: createNoise(2), mood: () => 'idle', ratio: 1 }).draw(1000);
+  const names = c.getContext('2d').calls.map(([name]) => name);
+  assert.deepEqual([names.filter(n => n === 'stroke').length, names.filter(n => n === 'fill').length], [0, 2]);
+});
+
+test('aura: los picos cambian en su sitio, sin deslizarse en horizontal', () => {
+  const positions = time => {
+    const asked = [];
+    auraHeights((x, y) => { asked.push(x); return Math.sin(y); }, 8, time, 0.5);
+    return asked;
+  };
+  assert.deepEqual(positions(1000), positions(90000));
+});
+
+test('aura: picos finos y verticales, sin desenfoque, sobre una base delgada a todo lo ancho', () => {
+  const c = canvas(240, 104);
+  createEnergyAura({ canvas: c, noise: createNoise(3), level: () => 1, ratio: 1 }).draw(4000);
+  const context = c.getContext('2d');
+  const starts = context.calls.filter(([name]) => name === 'moveTo');
+  const curves = context.calls.filter(([name]) => name === 'quadraticCurveTo');
+  assert.equal(curves.length, starts.length * 2);
+  starts.forEach(([, left], i) => {
+    const tip = curves[i * 2][3], right = curves[i * 2 + 1][3];
+    assert.ok(Math.abs(tip - (left + right) / 2) < 0.001 && right - left <= 12);
+  });
+  assert.ok(!('filter' in context));
+  assert.deepEqual(context.calls.filter(([name]) => name === 'fillRect').at(-1), ['fillRect', 0, 102, 240, 2]);
+});
+
+const MOODS = ['idle', 'listening', 'thinking', 'executing', 'waiting', 'error', 'done'];
+const FRAMES = Array.from({ length: 400 }, (_, i) => i * 37);
+const range = values => Math.max(...values) - Math.min(...values);
+const travel = (mood, axis) => range(FRAMES.map(time => poseFor(mood, time)[axis]));
+
+test('movimiento: cada estado se mueve a su manera', () => {
+  const signatures = MOODS.map(mood => JSON.stringify([300, 700, 1300].map(time => poseFor(mood, time))));
+  assert.equal(new Set(signatures).size, MOODS.length);
+  assert.deepEqual(poseFor('otro', 700), poseFor('idle', 700));
+  assert.ok(travel('idle', 'dy') > 5 && travel('idle', 'dx') === 0 && travel('idle', 'tilt') === 0);
+  assert.ok(poseFor('listening', 0).tilt > 0.05);
+  assert.ok(travel('thinking', 'dx') > 3 && travel('thinking', 'tilt') > 0.1);
+  assert.ok(travel('executing', 'dy') > 2 && travel('waiting', 'tilt') > 0.15);
+  assert.ok(travel('done', 'dy') > 4 && FRAMES.every(time => poseFor('done', time).dy <= 0));
+});
+
+test('movimiento: el error se sacude a ratos y luego se queda quieto', () => {
+  assert.ok(range([0, 31, 62, 93].map(time => poseFor('error', time).dx)) > 5);
+  assert.equal(poseFor('error', 1000).dx, 0);
+});
+
+test('adornos: cada estado activo tiene los suyos, animados y dentro del lienzo', () => {
+  assert.deepEqual([effectDots('idle', 500), effectDots('otro', 500)], [[], []]);
+  for (const mood of MOODS.slice(1)) {
+    assert.ok(effectDots(mood, 500).length > 0, mood);
+    assert.notDeepEqual(effectDots(mood, 500), effectDots(mood, 900), mood);
+    const dots = FRAMES.flatMap(time => effectDots(mood, time));
+    assert.ok(dots.every(([x, y, size]) => Math.abs(x) <= 54 && y >= -76 && y <= 58 && size > 0), mood);
+  }
+});
+
+test('mascota: aplica la pose e incluye los adornos del estado', () => {
+  const drawn = mood => {
+    const c = canvas(110, 140);
+    createMascot({ canvas: c, noise: createNoise(2), mood: () => mood, ratio: 1 }).draw(500);
+    return c.getContext('2d').calls;
+  };
+  const rotation = mood => drawn(mood).find(([name]) => name === 'rotate')[1];
+  assert.equal(rotation('listening'), poseFor('listening', 500).tilt);
+  const { dx, dy } = poseFor('thinking', 500);
+  assert.deepEqual(drawn('thinking').find(([name]) => name === 'translate').slice(1), [55 + dx, 140 * 0.58 + dy]);
+  const [x, y, size] = effectDots('done', 500)[0];
+  assert.ok(drawn('done').some(call => call.join() === ['fillRect', x - size / 2, y - size / 2, size, size].join()));
 });

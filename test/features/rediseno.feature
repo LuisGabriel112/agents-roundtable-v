@@ -69,3 +69,21 @@ Característica: Rediseño de la Mesa de agentes
     Cuando el navegador pide un módulo, estilo o fuente de "public"
     Entonces se sirve con su tipo
     Y cualquier ruta con "..", otra extensión o fuera de "public" responde 404
+
+  Escenario: Mayordomo hecho de puntos
+    Dado que la mascota está visible
+    Cuando se dibuja en cualquier estado
+    Entonces el sombrero, el monóculo, las cejas y el bigote se forman con puntos sueltos
+    Y la cabeza es casi circular, apenas más alta que ancha y con barbilla algo angosta
+
+  Escenario: Animación propia por estado
+    Dado que la mascota está visible
+    Cuando cambia su estado
+    Entonces en reposo solo respira, sin adornos
+    Y al escuchar inclina la cabeza y salen ondas a los lados
+    Y al pensar se mece y suben puntos de pensamiento
+    Y al ejecutar rebota rápido con un cometa girando bajo la cara
+    Y al esperar ladea la cabeza bajo un signo de interrogación
+    Y con error se sacude a ratos y le escurre una gota
+    Y al terminar brinca entre destellos
+    Y ningún adorno se sale del lienzo

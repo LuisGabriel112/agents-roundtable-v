@@ -6,6 +6,7 @@ import { join, resolve } from 'node:path';
 import { Store } from './orchestrator.mjs';
 import { LimitsStore } from './limits.mjs';
 import { resolveStatic } from './static.mjs';
+import { listProject, sendPreview } from './projectFiles.mjs';
 import { codexDefaults, ENGINES, EFFORTS, TOOL_LEVELS, SAFE_BASH, HARD_DENY } from './engines.mjs';
 export { parseReply } from './engines.mjs';
 
@@ -50,7 +51,11 @@ export async function createApp({ real = false, port = 3871, dataFile = null, no
   await limits.load();
   store.onLimits = (engine, value) => limits.update(engine, value);
   store.onEventShape = shape => limits.debug(shape);
+  // Los datos de la Mesa (salas, adjuntos, perfiles) nunca se listan aunque estén dentro de la carpeta de trabajo.
+  const hidden = [join(ROOT, 'data'), uploadsDir, profilesDir, archiveDir].filter(Boolean);
+  const rootsOf = id => { const r = store.effective(store.room(id)); return [r.workspace, ...r.extraFolders].filter(Boolean); };
   const routes = [
+    ['GET', /^\/api\/rooms\/([\w-]+)\/files$/, ([id]) => listProject(rootsOf(id), { hidden })],
     ['GET', /^\/api\/limits$/, () => limits.value],
     ['GET', /^\/api\/config$/, () => ({ real, codex, engines: ENGINES, efforts: EFFORTS, tools: TOOL_LEVELS, safeBash: SAFE_BASH, hardDeny: HARD_DENY, platform: process.platform })],
     ['GET', /^\/api\/rooms$/, () => [...store.rooms.values()].sort((a, b) => b.updatedAt - a.updatedAt).map(r => store.summary(r))],
@@ -101,6 +106,12 @@ export async function createApp({ real = false, port = 3871, dataFile = null, no
         res.writeHead(200, { 'Content-Type': image ? u.type : 'application/octet-stream', 'Content-Length': body.length,
           'Content-Disposition': (image ? 'inline' : 'attachment') + "; filename*=UTF-8''" + encodeURIComponent(u.name) }).end(body);
       } catch (e) { send(e.status || 404, { error: e.status ? e.message : 'Adjunto no disponible.' }); }
+      return;
+    }
+    const file = req.method === 'GET' && url.pathname.match(/^\/api\/rooms\/([\w-]+)\/files\/(\d+)\/(.+)$/);
+    if (file) {
+      try { await sendPreview(res, { root: rootsOf(file[1])[file[2]], path: file[3], hidden }); }
+      catch { send(404, { error: 'Archivo no disponible.' }); }
       return;
     }
     if (req.method !== 'GET' && req.headers.origin !== origin) return send(403, { error: 'Origen no permitido.' });

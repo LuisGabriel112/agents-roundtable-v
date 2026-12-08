@@ -38,7 +38,7 @@ export function fakeContext() {
 
 class FakeNode {
   constructor(tagName, ownerDocument) {
-    Object.assign(this, { tagName, ownerDocument, childNodes: [], parentNode: null, attributes: {}, dataset: {}, style: {}, listeners: {},
+    Object.assign(this, { tagName, ownerDocument, childNodes: [], parentNode: null, attributes: {}, dataset: {}, style: { props: {}, setProperty(name, value) { this.props[name] = value; } }, listeners: {},
       className: '', id: '', value: '', hidden: false, disabled: false, checked: false, open: false, ownText: '',
       scrollTop: 0, scrollHeight: 0, clientHeight: 0, clientWidth: 0 });
   }

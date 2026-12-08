@@ -168,9 +168,10 @@ test('formato: tokens, hora, antigüedad y reinicio', () => {
 
 test('preferencias: valores por defecto, persistencia y basura', () => {
   const storage = fakeStorage();
-  assert.deepEqual(loadPreferences(storage), { effects: true, collapsed: false });
+  const panels = { rightHidden: false, leftWidth: 260, rightWidth: 340 };
+  assert.deepEqual(loadPreferences(storage), { effects: true, collapsed: false, ...panels });
   savePreferences(storage, { effects: false, collapsed: true });
-  assert.deepEqual(loadPreferences(storage), { effects: false, collapsed: true });
+  assert.deepEqual(loadPreferences(storage), { effects: false, collapsed: true, ...panels });
   assert.equal(loadPreferences(fakeStorage({ 'mesa-preferences': 'x' })).effects, true);
 });
 

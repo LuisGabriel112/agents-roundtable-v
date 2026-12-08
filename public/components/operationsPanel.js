@@ -1,9 +1,10 @@
-// OperationsPanel: navegación vertical y su contenido a la derecha, sin salir de la pantalla.
+// OperationsPanel: cuadrícula de secciones y debajo el contenido de la elegida.
 import { iconNode } from '../ui/icons.js';
 
-const TABS = [['approvals', 'Aprobaciones', 'check'], ['agents', 'Agentes', 'users'], ['room', 'Sala', 'chat'], ['log', 'Bitácora', 'log']];
+const TABS = [['approvals', 'Aprobaciones', 'check'], ['agents', 'Agentes', 'users'], ['room', 'Sala', 'chat'], ['log', 'Bitácora', 'log'], ['files', 'Archivos', 'folder']];
 const NAMES = TABS.map(([name]) => name);
-const STEPS = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
+// Pestañas en 2 × 2: arriba y abajo saltan una fila.
+const STEPS = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 2, ArrowUp: -2 };
 
 const neighbour = (name, delta) => NAMES[(NAMES.indexOf(name) + delta + NAMES.length) % NAMES.length];
 
@@ -27,6 +28,8 @@ function createTabs(dom, views) {
       tabs[key].setAttribute('aria-selected', key === name);
       tabs[key].tabIndex = key === name ? 0 : -1;
       panels[key].hidden = key !== name;
+      // Solo la sección a la vista consulta el disco.
+      views[key].setVisible?.(key === name);
     }
   }
   const move = name => { show(name); tabs[name].focus(); };
@@ -57,7 +60,7 @@ export function createOperations(dom, views) {
   const badge = createPendingBadge(dom, show);
   tabs.approvals.append(badge.node);
   const root = dom.h('section', { className: 'operations', 'aria-label': 'Centro de operaciones' },
-    dom.h('div', { className: 'tabs', role: 'tablist', 'aria-orientation': 'vertical' }, ...Object.values(tabs)),
+    dom.h('div', { className: 'tabs', role: 'tablist' }, ...Object.values(tabs)),
     dom.h('div', { className: 'panels' }, ...Object.values(panels)));
 
   function update(room) {

@@ -512,17 +512,24 @@ test('ajustes de sala: no pisa el campo que estás editando', () => {
 test('centro de operaciones: pestañas, contador y salto a aprobaciones nuevas', () => {
   const s = setup();
   const view = () => ({ root: s.dom.h('div'), updates: 0, update() { this.updates++; } });
-  const views = { approvals: Object.assign(view(), { pending: 0, count() { return this.pending; } }), agents: view(), room: view(), log: view() };
+  const views = { approvals: Object.assign(view(), { pending: 0, count() { return this.pending; } }), agents: view(), room: view(), log: view(), files: Object.assign(view(), { seen: [], setVisible(on) { this.seen.push(on); } }) };
   const ops = createOperations(s.dom, views);
   mount(s, ops.root);
   const tab = name => ops.root.querySelector(`[data-tab=${name}]`);
   ops.update(roomFixture());
   tab('log').click();
   assert.deepEqual([tab('log').getAttribute('aria-selected'), views.log.root.parentNode.hidden, views.approvals.root.parentNode.hidden], ['true', false, true]);
-  tab('log').dispatch('keydown', { key: 'ArrowDown' });
+  tab('log').dispatch('keydown', { key: 'ArrowRight' });
+  assert.equal(tab('files').getAttribute('aria-selected'), 'true');
+  assert.equal(views.files.seen.at(-1), true);
+  tab('files').dispatch('keydown', { key: 'ArrowRight' });
   assert.equal(tab('approvals').getAttribute('aria-selected'), 'true');
-  tab('approvals').dispatch('keydown', { key: 'ArrowUp' });
+  assert.equal(views.files.seen.at(-1), false);
+  tab('approvals').dispatch('keydown', { key: 'ArrowLeft' });
+  tab('files').dispatch('keydown', { key: 'ArrowLeft' });
   assert.equal(tab('log').getAttribute('aria-selected'), 'true');
+  tab('log').dispatch('keydown', { key: 'ArrowUp' });
+  assert.equal(tab('agents').getAttribute('aria-selected'), 'true');
   views.approvals.pending = 2;
   ops.update(roomFixture());
   assert.equal(tab('approvals').getAttribute('aria-selected'), 'true');

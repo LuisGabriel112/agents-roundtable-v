@@ -11,7 +11,7 @@ function createPreferencesChange(env, preferences, view) {
   return function change(patch) {
     Object.assign(preferences, patch);
     savePreferences(env.storage, preferences);
-    view().collapse(preferences.collapsed);
+    view().arrange();
     if ('effects' in patch) env.effects.enable(preferences.effects);
   };
 }
@@ -44,8 +44,9 @@ export function createMesa(env) {
 
   async function start() {
     env.document.body.replaceChildren(view.root);
-    view.collapse(preferences.collapsed);
     env.effects.mount({ ...view.canvases(), mood: session.mood });
+    view.arrange();
+    env.viewport.onResize(view.arrange);
     env.effects.enable(preferences.effects);
     // «hace…» y las ventanas reiniciadas caducan solas.
     env.every?.(() => view.deck.update(session.state.room, session.state.limits), 60e3);

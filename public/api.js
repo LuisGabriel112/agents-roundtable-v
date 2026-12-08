@@ -15,6 +15,7 @@ const roomRoutes = call => ({
   limits: () => call('GET', '/api/limits'),
   list: () => call('GET', '/api/rooms'),
   get: id => call('GET', roomPath(id)),
+  files: id => call('GET', roomPath(id) + '/files'),
   create: name => call('POST', '/api/rooms', { name }),
   patch: (id, patch) => call('PATCH', roomPath(id), patch),
   remove: id => call('DELETE', roomPath(id)),

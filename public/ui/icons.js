@@ -19,6 +19,7 @@ const PATHS = {
   arrow: 'M5 12h14m-5-5 5 5-5 5',
   stop: 'M7 7h10v10H7z',
   panel: 'M4 4h16v16H4zm5 0v16',
+  focus: 'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5',
 };
 
 const stroke = { fill: 'none', stroke: 'currentColor', 'stroke-width': '1.6', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' };

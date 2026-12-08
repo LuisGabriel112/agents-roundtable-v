@@ -1,4 +1,4 @@
-// AgentUsagePanel: Codex a la izquierda, mascota al centro y Claude Code a la derecha.
+// AgentUsagePanel: la mascota arriba y debajo una tarjeta por motor.
 import { engineMeter, limitLines } from '../core/agentMetrics.js';
 import { MOOD_LABELS } from '../core/agentMood.js';
 import { formatTokens } from '../core/format.js';
@@ -10,10 +10,10 @@ const percentText = percent => (percent > 0 && percent < 10 ? percent.toFixed(1)
 
 function enginePanel(dom, engine, customize) {
   const metrics = dom.h('div', { className: 'meter' });
-  const button = dom.button('Personalización por agente', () => customize(engine), { className: 'customize' });
-  button.append(iconNode(dom, 'arrow'));
+  const label = 'Personalización de ' + TITLES[engine];
+  const button = dom.button(iconNode(dom, 'gear'), () => customize(engine), { className: 'ghost icon-only customize', title: label, 'aria-label': label });
   const node = dom.h('section', { className: 'engine ' + engine, 'aria-label': TITLES[engine] },
-    dom.h('h2', {}, TITLES[engine]), dom.h('div', { className: 'engine-row' }, metrics, button));
+    dom.h('header', {}, dom.h('h2', {}, TITLES[engine]), button), metrics);
   return { node, metrics };
 }
 
@@ -43,7 +43,7 @@ export function createAgentDeck(dom, { customize, now }) {
   const canvas = dom.h('canvas', { className: 'mascot', 'aria-hidden': 'true' });
   const mood = dom.h('p', { className: 'mood', role: 'status' }, MOOD_LABELS.idle);
   const panels = { codex: enginePanel(dom, 'codex', customize), claude: enginePanel(dom, 'claude', customize) };
-  const root = dom.h('div', { className: 'deck' }, panels.codex.node, dom.h('div', { className: 'butler-stage' }, canvas, mood), panels.claude.node);
+  const root = dom.h('div', { className: 'deck' }, dom.h('div', { className: 'butler-stage' }, canvas, mood), panels.codex.node, panels.claude.node);
 
   return {
     root, canvas,

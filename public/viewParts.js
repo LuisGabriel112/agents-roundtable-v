@@ -7,13 +7,14 @@ import { createApprovalsView } from './components/approvalsView.js';
 import { createAgentsView } from './components/agentsView.js';
 import { createSettingsView } from './components/settingsView.js';
 import { createLogView } from './components/logView.js';
+import { createFilesView } from './components/filesView.js';
 import { createProjectsDialog, createPreferencesDialog } from './components/appDialogs.js';
 import { createMenu } from './ui/menu.js';
 import { createTypewriter } from './ui/typewriter.js';
-import { iconNode } from './ui/icons.js';
 
 export function createChat(dom, { env, state, actions, typing }, links) {
-  const history = createChatHistory(dom, { type: createTypewriter({ frame: env.frame, instant: env.instant }), later: env.later });
+  const type = createTypewriter({ frame: env.frame, instant: env.instant, grew: () => history.follow() });
+  const history = createChatHistory(dom, { type, later: env.later });
   const attachments = createAttachments(dom, {
     upload: env.api.upload, encode: env.encode, preview: env.preview, timeout: env.timeout, status: text => composer.status(text),
   });
@@ -41,6 +42,7 @@ export const createPanels = (dom, deps, customization) => ({
   agents: createAgentsView(dom, { confirm: deps.env.confirm, actions: agentHandlers(deps, customization) }),
   room: createSettingsView(dom, { later: deps.env.later, actions: settingsHandlers(deps) }),
   log: createLogView(dom),
+  files: createFilesView(dom, { load: id => deps.env.api.files(id) }),
 });
 
 function createDialogs(dom, { env, open, changePreferences }) {
@@ -52,7 +54,7 @@ function createDialogs(dom, { env, open, changePreferences }) {
 
 function sidebarActions({ env, state, actions, preferences, open }, links, dialogs) {
   return {
-    open: actions.guard(id => { links.drawer(false); return open(id); }),
+    open: actions.guard(id => { links.closeDrawers(); return open(id); }),
     home: () => links.home(),
     projects: actions.guard(async () => dialogs.projects.show(await Promise.all(state.rooms.map(r => env.api.get(r.id))))),
     settings: () => dialogs.settings.show(preferences, state.config ?? {}),
@@ -71,10 +73,3 @@ export function createSide(dom, deps, links) {
   return { sidebar, overlays: [menu.root, dialogs.projects.root, dialogs.settings.root] };
 }
 
-export function createHeader(dom, { state, actions }, links) {
-  const title = dom.h('h1', { title: 'Doble clic para renombrar' });
-  const status = dom.h('p', { className: 'subtitle', role: 'status' });
-  const burger = dom.button(iconNode(dom, 'panel'), () => links.drawer(), { className: 'ghost burger', 'aria-label': 'Mostrar navegación' });
-  title.addEventListener('dblclick', () => { if (state.room) actions.rename(state.room); });
-  return { root: dom.h('header', { className: 'chat-head' }, burger, dom.h('div', {}, title, status)), title, status };
-}

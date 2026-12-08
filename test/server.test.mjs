@@ -831,3 +831,21 @@ test('adjuntos llegan a los CLI: -i para Codex y --add-dir solo de adjuntos para
   assert.deepEqual(n.filter((v, i) => n[i - 1] === '--add-dir'), ['C:\\up\\sala']);
   assert.ok(!claudeArgs({ tools: 'none' }, 'f.json').includes('--add-dir'));
 });
+
+test('archivos: lista las carpetas de la sala y sirve vistas previas aisladas', async t => {
+  const folder = await realpath(await mkdtemp(join(tmpdir(), 'mesa-files-')));
+  await mkdir(join(folder, 'web'));
+  await writeFile(join(folder, 'web', 'index.html'), '<p>hola</p>');
+  await writeFile(join(folder, '.env'), 'CLAVE=ficticia');
+  const port = 3891, app = await createApp({ port, dataFile: null, defaultWorkspace: folder, uploadsDir: join(folder, 'subidas') });
+  await once(app.listen(port, '127.0.0.1'), 'listening');
+  t.after(async () => { app.closeAllConnections(); app.close(); await rm(folder, { recursive: true, force: true }); });
+  const room = app.store.createRoom({}), base = `http://127.0.0.1:${port}/api/rooms/${room.id}/files`;
+  const listing = await (await fetch(base)).json();
+  assert.deepEqual(listing.roots.map(r => r.files), [['web/index.html']]);
+  const page = await fetch(base + '/0/web/index.html');
+  assert.deepEqual([page.status, await page.text()], [200, '<p>hola</p>']);
+  assert.match(page.headers.get('content-security-policy'), /^sandbox allow-scripts;/);
+  for (const path of ['/0/.env', '/0/web/no-existe.html', '/7/web/index.html', '/0/..%2F..%2Fx'])
+    assert.equal((await fetch(base + path)).status, 404, path);
+});

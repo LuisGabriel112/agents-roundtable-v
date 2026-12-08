@@ -1,5 +1,7 @@
-// Mayordomo digital: esfera de puntos con sombrero, monóculo con cadena y bigote.
+// Mayordomo digital: cabeza, sombrero, monóculo con cadena y bigote de puntos.
 import { fitCanvas, clearCanvas } from './surface.js';
+import { headPoint, hatDots, monocleDots, browDots, mustacheDots } from './butlerShapes.js';
+import { poseFor, effectDots } from './mascotMotion.js';
 
 const POINTS = 520;
 const EXPRESSIONS = {
@@ -28,66 +30,56 @@ function paintBody(context, noise, look, time) {
     const depth = z * cos - x * sin;
     const radius = 42 * swell * (1 + look.jitter * noise(i * 0.17, time / 700));
     context.globalAlpha = 0.18 + (depth + 1) * 0.3;
-    context.fillRect((x * cos + z * sin) * radius, y * radius, 1.2, 1.2);
+    const head = headPoint({ x: x * cos + z * sin, y });
+    context.fillRect(head.x * radius, head.y * radius, 1.2, 1.2);
   });
   context.globalAlpha = 1;
 }
 
-function stroke(context, trace) {
-  context.beginPath();
-  trace(context);
-  context.stroke();
-}
-
-function paintHat(context) {
-  stroke(context, c => { c.moveTo(-21, -42); c.lineTo(-23, -70); c.quadraticCurveTo(0, -76, 23, -70); c.lineTo(21, -42); });
-  stroke(context, c => c.ellipse(0, -41, 36, 6, 0, 0, Math.PI * 2));
-  stroke(context, c => { c.moveTo(-21, -50); c.quadraticCurveTo(0, -46, 21, -50); });
-}
-
-function paintMonocle(context, time) {
-  const sway = Math.sin(time / 900) * 3;
-  stroke(context, c => c.ellipse(-15, -10, 13, 13, 0, 0, Math.PI * 2));
-  context.setLineDash([1.5, 3]);
-  stroke(context, c => { c.moveTo(-27, -6); c.bezierCurveTo(-40 + sway, 8, -34 + sway, 28, -29 + sway, 46); });
-  context.setLineDash([]);
-}
+const paintDots = (context, dots, size) => {
+  for (const [x, y] of dots) context.fillRect(x - size / 2, y - size / 2, size, size);
+};
 
 function paintEyes(context, look, open) {
   for (const x of [-15, 14]) {
     context.beginPath();
     context.ellipse(x, -10, 3.2, Math.max(1, open ? look.eye : 1), 0, 0, Math.PI * 2);
     context.fill();
-    const lean = x < 0 ? 1 : -1;
-    stroke(context, c => { c.moveTo(x - 7, -27 - look.brow * lean / 2); c.lineTo(x + 7, -27 + look.brow * lean / 2); });
   }
 }
 
-function paintMustache(context, look) {
-  for (const side of [-1, 1]) {
-    context.beginPath();
-    context.moveTo(0, 11);
-    context.bezierCurveTo(side * 8, 4, side * 19, 13, side * 30, 12 - look.curl);
-    context.bezierCurveTo(side * 22, 24 - look.curl / 2, side * 8, 22, 0, 15);
-    context.fill();
-  }
+function paintAttire(context, look, time) {
+  paintDots(context, hatDots(), 1.8);
+  paintDots(context, monocleDots(Math.sin(time / 900) * 3), 1.8);
+  paintDots(context, browDots(look.brow), 1.8);
+  paintDots(context, mustacheDots(look.curl), 1.4);
+}
+
+function paintButler(context, noise, look, time) {
+  paintBody(context, noise, look, time);
+  paintEyes(context, look, !isBlinking(time));
+  paintAttire(context, look, time);
+}
+
+// Los adornos van fuera del giro: la inclinación es de la cabeza, no del entorno.
+function paintScene(context, noise, current, time, pose) {
+  context.save();
+  context.rotate(pose.tilt);
+  paintButler(context, noise, expressionFor(current), time);
+  context.restore();
+  for (const [x, y, size] of effectDots(current, time)) paintDots(context, [[x, y]], size);
 }
 
 export function createMascot({ canvas, noise, mood, ratio }) {
   function draw(time) {
     const { context, width, height } = fitCanvas(canvas, ratio);
-    const look = expressionFor(mood()), scale = Math.min(width / 110, height / 140);
+    const current = mood(), pose = poseFor(current, time), scale = Math.min(width / 110, height / 140);
     context.clearRect(0, 0, width, height);
     context.save();
-    context.translate(width / 2, height * 0.58 + Math.sin(time / 1100) * 3);
+    context.translate(width / 2 + pose.dx * scale, height * 0.58 + pose.dy * scale);
     context.scale(scale, scale);
-    context.fillStyle = context.strokeStyle = '#f5f5f5';
-    context.lineWidth = 1.6;
-    paintBody(context, noise, look, time);
-    paintHat(context);
-    paintMonocle(context, time);
-    paintEyes(context, look, !isBlinking(time));
-    paintMustache(context, look);
+    context.fillStyle = '#f5f5f5';
+    paintScene(context, noise, current, time, pose);
     context.restore();
   }
   return { decorative: false, draw, clear: () => clearCanvas(canvas) };
