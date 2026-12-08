@@ -1,0 +1,1 @@
+{"name":"agents-roundtable","version":"0.1.0","private":true,"license":"MIT","repository":{"type":"git","url":"https://github.com/manolosandria/agents-roundtable.git"},"type":"module","engines":{"node":">=20"},"scripts":{"start":"node server.mjs","test":"node --test"}}
